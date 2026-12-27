@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +29,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +70,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     var showLicenseDialog by remember { mutableStateOf(false) }
+    var showFeatureRequestDialog by remember { mutableStateOf(false) }
+    var featureRequestTitle by remember { mutableStateOf("") }
+    var featureRequestBody by remember { mutableStateOf("") }
+    val context = LocalContext.current
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -247,6 +255,28 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showFeatureRequestDialog = true }
+                                    .padding(vertical = 12.dp)
+                                    .testTag("settings_feature_request_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_about_request_feature),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_about_request_feature_value),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -273,6 +303,92 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showFeatureRequestDialog) {
+        AlertDialog(
+            onDismissRequest = { showFeatureRequestDialog = false },
+            title = { Text(stringResource(R.string.settings_about_request_feature)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = featureRequestTitle,
+                        onValueChange = { featureRequestTitle = it },
+                        label = { Text(stringResource(R.string.settings_feature_request_title_label)) },
+                        placeholder = { Text(stringResource(R.string.settings_feature_request_title_hint)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("feature_request_title_input")
+                    )
+                    OutlinedTextField(
+                        value = featureRequestBody,
+                        onValueChange = { featureRequestBody = it },
+                        label = { Text(stringResource(R.string.settings_feature_request_body_label)) },
+                        placeholder = { Text(stringResource(R.string.settings_feature_request_body_hint)) },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("feature_request_body_input")
+                    )
+                    Text(
+                        text = "Opens GitHub Issues in your browser with app version ${BuildConfig.VERSION_NAME} included.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeatureRequestDialog = false }) {
+                    Text(stringResource(R.string.action_dismiss))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val uri = buildFeatureRequestIssueUri(
+                            title = featureRequestTitle,
+                            details = featureRequestBody,
+                            versionName = BuildConfig.VERSION_NAME,
+                            versionCode = BuildConfig.VERSION_CODE
+                        )
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        }
+                        featureRequestTitle = ""
+                        featureRequestBody = ""
+                        showFeatureRequestDialog = false
+                    },
+                    modifier = Modifier.testTag("feature_request_submit_button")
+                ) {
+                    Text(stringResource(R.string.settings_feature_request_submit))
+                }
+            }
+        )
+    }
+}
+
+internal fun buildFeatureRequestIssueUri(
+    title: String,
+    details: String,
+    versionName: String,
+    versionCode: Int
+): Uri {
+    val cleanTitle = title.trim()
+    val cleanDetails = details.trim()
+    val body = buildString {
+        if (cleanDetails.isNotEmpty()) {
+            appendLine(cleanDetails)
+            appendLine()
+        }
+        append("---\nApp Version: $versionName ($versionCode)")
+    }
+    return Uri.parse("https://github.com/st93kl/Sudoku-Pure/issues/new")
+        .buildUpon()
+        .appendQueryParameter("labels", "enhancement")
+        .appendQueryParameter("title", cleanTitle)
+        .appendQueryParameter("body", body)
+        .build()
 }
 
 @Composable

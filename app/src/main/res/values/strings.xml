@@ -85,5 +85,12 @@
     <string name="settings_about_version">Version</string>
     <string name="settings_about_license">License</string>
     <string name="settings_about_license_value">GNU GPL v3.0</string>
+    <string name="settings_about_request_feature">Request a Feature</string>
+    <string name="settings_about_request_feature_value">GitHub</string>
+    <string name="settings_feature_request_title_label">Title</string>
+    <string name="settings_feature_request_title_hint">Short summary</string>
+    <string name="settings_feature_request_body_label">Details</string>
+    <string name="settings_feature_request_body_hint">Describe the feature</string>
+    <string name="settings_feature_request_submit">Open GitHub</string>
     <string name="notes_popup_close_immediately">Close immediately</string>
 </resources>
