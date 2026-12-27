@@ -304,7 +304,7 @@ fun GameScreen(
                         onRequestHint = onRequestHint,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .width(62.dp)
+                            .width(84.dp)
                     )
                 }
             } else {
@@ -900,23 +900,20 @@ private fun GameActionToolbar(
     onRequestHint: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val content: @Composable (Modifier) -> Unit = { itemModifier ->
-        ToolActionButton(
-            icon = Icons.AutoMirrored.Rounded.Undo,
-            label = stringResource(R.string.action_undo),
-            enabled = canUndo,
-            active = false,
-            onClick = onUndo,
-            modifier = itemModifier.testTag("tool_undo_button")
-        )
-        ToolActionButton(
-            icon = Icons.AutoMirrored.Rounded.Redo,
-            label = stringResource(R.string.action_redo),
-            enabled = canRedo,
-            active = false,
-            onClick = onRedo,
-            modifier = itemModifier.testTag("tool_redo_button")
-        )
+    val bothNotesAndPinActive = isNotesMode && isPinMode
+    val onToggleNotesAndPin = {
+        if (bothNotesAndPinActive) {
+            onToggleNotes()
+            onTogglePin()
+        } else {
+            if (!isNotesMode) onToggleNotes()
+            if (!isPinMode) onTogglePin()
+        }
+    }
+
+    val buttonModifier = if (vertical) Modifier.width(62.dp) else Modifier
+
+    val eraseButton: @Composable (Modifier) -> Unit = { itemModifier ->
         ToolActionButton(
             icon = Icons.Outlined.Backspace,
             label = stringResource(R.string.action_erase),
@@ -925,6 +922,28 @@ private fun GameActionToolbar(
             onClick = onErase,
             modifier = itemModifier.testTag("tool_erase_button")
         )
+    }
+    val undoButton: @Composable (Modifier) -> Unit = { itemModifier ->
+        ToolActionButton(
+            icon = Icons.AutoMirrored.Rounded.Undo,
+            label = stringResource(R.string.action_undo),
+            enabled = canUndo,
+            active = false,
+            onClick = onUndo,
+            modifier = itemModifier.testTag("tool_undo_button")
+        )
+    }
+    val redoButton: @Composable (Modifier) -> Unit = { itemModifier ->
+        ToolActionButton(
+            icon = Icons.AutoMirrored.Rounded.Redo,
+            label = stringResource(R.string.action_redo),
+            enabled = canRedo,
+            active = false,
+            onClick = onRedo,
+            modifier = itemModifier.testTag("tool_redo_button")
+        )
+    }
+    val notesButton: @Composable (Modifier) -> Unit = { itemModifier ->
         ToolActionButton(
             icon = if (isNotesMode) Icons.Rounded.Edit else Icons.Outlined.Edit,
             label = stringResource(R.string.action_notes),
@@ -933,14 +952,8 @@ private fun GameActionToolbar(
             onClick = onToggleNotes,
             modifier = itemModifier.testTag("tool_notes_button")
         )
-        ToolActionButton(
-            icon = Icons.Rounded.AutoFixHigh,
-            label = "Auto",
-            enabled = true,
-            active = isAutoNotesActive,
-            onClick = onAutoFillNotes,
-            modifier = itemModifier.testTag("tool_auto_notes_button")
-        )
+    }
+    val pinButton: @Composable (Modifier) -> Unit = { itemModifier ->
         ToolActionButton(
             icon = if (isPinMode) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
             label = stringResource(R.string.action_pin),
@@ -949,6 +962,18 @@ private fun GameActionToolbar(
             onClick = onTogglePin,
             modifier = itemModifier.testTag("tool_pin_button")
         )
+    }
+    val autoButton: @Composable (Modifier) -> Unit = { itemModifier ->
+        ToolActionButton(
+            icon = Icons.Rounded.AutoFixHigh,
+            label = "Auto",
+            enabled = true,
+            active = isAutoNotesActive,
+            onClick = onAutoFillNotes,
+            modifier = itemModifier.testTag("tool_auto_notes_button")
+        )
+    }
+    val hintButton: @Composable (Modifier) -> Unit = { itemModifier ->
         ToolActionButton(
             icon = Icons.Outlined.Lightbulb,
             label = stringResource(R.string.action_hint),
@@ -963,16 +988,147 @@ private fun GameActionToolbar(
         Column(
             modifier = modifier,
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.End
         ) {
-            content(Modifier.weight(1f).fillMaxWidth())
+            eraseButton(buttonModifier.weight(1f))
+            undoButton(buttonModifier.weight(1f))
+            redoButton(buttonModifier.weight(1f))
+            Row(
+                modifier = Modifier
+                    .weight(2f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NotesPinComboBar(
+                    active = bothNotesAndPinActive,
+                    vertical = true,
+                    onClick = onToggleNotesAndPin,
+                    modifier = Modifier
+                        .width(19.dp)
+                        .fillMaxHeight()
+                )
+                Column(
+                    modifier = Modifier.width(62.dp).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    notesButton(Modifier.fillMaxWidth().weight(1f))
+                    pinButton(Modifier.fillMaxWidth().weight(1f))
+                }
+            }
+            autoButton(buttonModifier.weight(1f))
+            hintButton(buttonModifier.weight(1f))
         }
     } else {
         Row(
             modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
         ) {
-            content(Modifier.weight(1f))
+            eraseButton(Modifier.weight(1f))
+            undoButton(Modifier.weight(1f))
+            redoButton(Modifier.weight(1f))
+            Column(
+                modifier = Modifier.weight(2f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                NotesPinComboBar(
+                    active = bothNotesAndPinActive,
+                    vertical = false,
+                    onClick = onToggleNotesAndPin,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                        .height(20.dp)
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    notesButton(Modifier.weight(1f))
+                    pinButton(Modifier.weight(1f))
+                }
+            }
+            autoButton(Modifier.weight(1f))
+            hintButton(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun NotesPinComboBar(
+    active: Boolean,
+    vertical: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = if (active) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val contentColor = if (active) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = if (active) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.testTag("tool_notes_pin_bar")
+    ) {
+        if (vertical) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+            ) {
+                Icon(
+                    imageVector = if (active) Icons.Rounded.Edit else Icons.Outlined.Edit,
+                    contentDescription = "Notes + Pin",
+                    tint = contentColor,
+                    modifier = Modifier.size(11.dp)
+                )
+                Icon(
+                    imageVector = if (active) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(11.dp)
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (active) Icons.Rounded.Edit else Icons.Outlined.Edit,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "Notes + Pin",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = BodyFontFamily,
+                        fontSize = 10.sp
+                    ),
+                    color = contentColor,
+                    maxLines = 1
+                )
+                Icon(
+                    imageVector = if (active) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
         }
     }
 }

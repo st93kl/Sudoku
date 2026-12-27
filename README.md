@@ -10,8 +10,9 @@ The app includes step-by-step hints, interactive solving lessons, 10 paired ligh
 | :---: | :---: | :---: | :---: | :---: |
 | ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) | ![Settings](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png) |
 
-## Latest Release (`v2.1.0`)
+## Latest Release (`v2.2.0`)
 
+- **Reordered Toolbar & `Notes + Pin` Bar**: Placed **Erase** on the left (top in landscape), swapped **Pin** and **Auto**, and added a spanning `Notes + Pin` bar to toggle both modes together.
 - **Exclusive Candidate Indicator**: Optional top-right keypad badge (off by default in **Settings**) shows how many 3×3 boxes still need user-placed notes for each digit.
 - **Pin + Notes Hold Action**: Hold a cell when Pin and Notes modes are active to place the pinned digit directly.
 - **Separate Auto Notes & Persistent Undo/Redo**: Auto-placed notes toggle independently of user notes, removed auto-notes stay removed, and full undo/redo history persists across auto-pauses and multiple started games.
