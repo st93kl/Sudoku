@@ -404,7 +404,7 @@ private fun DifficultyStatRow(
                                     fontFamily = MonoFontFamily,
                                     fontWeight = if (isBestTime) FontWeight.SemiBold else FontWeight.Normal
                                 ),
-                                color = if (isBestTime) MaterialTheme.colorScheme.primary else rowTextColor,
+                                color = rowTextColor,
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.weight(1f)
                             )

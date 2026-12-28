@@ -10,8 +10,9 @@ The app includes step-by-step hints, interactive solving lessons, 10 paired ligh
 | :---: | :---: | :---: | :---: | :---: |
 | ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) | ![Settings](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png) |
 
-## Latest Release (`v2.4.0`)
+## Latest Release (`v2.4.1`)
 
+- **Statistics Table Color Fix**: Unified the text color across all columns in the highlighted best-time row.
 - **Cell Hold for All Notes**: Hold any empty cell when Pin mode is off to open the notes pop-up, with updated mode tips.
 - **Expanded Statistics Table**: Added `Date`, `Time`, `Hints`, and `Errors` columns with aligned numbers and highlighted best times.
 - **Request a Feature**: Added a **Request a Feature** option in **Settings → About** that opens a pre-filled GitHub Issue in your browser.
