@@ -13,8 +13,8 @@ android {
     applicationId = "io.github.st93kl.sudokupure"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "2.3.0"
+    versionCode = 16
+    versionName = "2.4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

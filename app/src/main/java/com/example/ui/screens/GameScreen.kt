@@ -193,13 +193,12 @@ fun GameScreen(
         val boardColors = LocalSudokuBoardColors.current
         val handleCellLongPress: (Int) -> Unit = { cell ->
             if (
-                state.isPinMode &&
                 !state.isPaused &&
                 !state.isCompleted &&
                 !state.isGameOver &&
                 puzzle.initialBoard[cell] == 0
             ) {
-                if (state.isNotesMode) {
+                if (state.isPinMode && state.isNotesMode) {
                     onCellLongPressPlacePinned(cell)
                 } else if (state.currentBoard[cell] == 0) {
                     notesPopupCell = cell
@@ -794,7 +793,7 @@ private fun ContextualStatusBanner(
             )
         } else if (state.isNotesMode) {
             StatusBannerPill(
-                text = "Notes active: tap digit to note, hold digit to place.",
+                text = "Notes active: tap digit to note, hold digit to place, hold cell for all notes.",
                 icon = Icons.Rounded.Edit,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -802,7 +801,7 @@ private fun ContextualStatusBanner(
             )
         } else {
             StatusBannerPill(
-                text = "Default: tap digit to place, hold digit to note.",
+                text = "Default: tap digit to place, hold digit to note, hold cell for all notes.",
                 icon = Icons.Outlined.Edit,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
