@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Grid4x4
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +57,7 @@ import com.example.data.UserSettings
 import com.example.engine.GridStyle
 import com.example.ui.theme.AppThemeStyle
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
@@ -67,10 +72,13 @@ fun SettingsScreen(
     onShowTimerChange: (Boolean) -> Unit,
     onCloseNotesOnInsertChange: (Boolean) -> Unit = {},
     onShowCandidateIndicatorChange: (Boolean) -> Unit = {},
+    onMaxHistoryRecordsChange: (Int) -> Unit = {},
+    onClearAllHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showLicenseDialog by remember { mutableStateOf(false) }
     var showFeatureRequestDialog by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
     var featureRequestTitle by remember { mutableStateOf("") }
     var featureRequestBody by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -197,6 +205,111 @@ fun SettingsScreen(
                 }
             }
 
+            // History & Storage
+            item {
+                val isHighLimit = settings.maxHistoryRecords == 0 ||
+                    settings.maxHistoryRecords >= UserSettings.HIGH_HISTORY_WARNING_THRESHOLD
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_history_section),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_history_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_autoprune_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_autoprune_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                UserSettings.HISTORY_LIMIT_OPTIONS.forEach { limit ->
+                                    val label = if (limit == 0) {
+                                        stringResource(R.string.settings_autoprune_unlimited)
+                                    } else {
+                                        limit.toString()
+                                    }
+                                    FilterChip(
+                                        selected = settings.maxHistoryRecords == limit,
+                                        onClick = { onMaxHistoryRecordsChange(limit) },
+                                        label = { Text(label) },
+                                        modifier = Modifier.testTag("settings_autoprune_${if (limit == 0) "unlimited" else limit}")
+                                    )
+                                }
+                            }
+                            if (isHighLimit) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("settings_autoprune_warning")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_autoprune_warning),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showClearAllDialog = true }
+                                    .padding(vertical = 8.dp)
+                                    .testTag("settings_clear_all_history_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_clear_all_history),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_clear_all_history_value),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // About
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -284,6 +397,38 @@ fun SettingsScreen(
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+    }
+
+    if (showClearAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            title = { Text(stringResource(R.string.settings_clear_all_confirm_title)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.settings_clear_all_confirm_body),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllDialog = false }) {
+                    Text(stringResource(R.string.stats_clear_cancel_action))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClearAllHistory()
+                        showClearAllDialog = false
+                    },
+                    modifier = Modifier.testTag("settings_clear_all_confirm_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_clear_confirm_action),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        )
     }
 
     if (showLicenseDialog) {

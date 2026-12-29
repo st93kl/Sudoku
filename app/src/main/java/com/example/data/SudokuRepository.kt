@@ -5,6 +5,7 @@ import com.example.engine.Difficulty
 import com.example.engine.GameMode
 import com.example.engine.SudokuPuzzle
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 
 data class ActiveGameSummary(
@@ -32,6 +33,7 @@ class SudokuRepository(
 ) {
     val savedGamesFlow: Flow<List<SavedGameEntity>> = dao.observeAllSavedGames()
     val allRecordsFlow: Flow<List<GameRecordEntity>> = dao.observeAllRecords()
+    val allAggregatesFlow: Flow<List<StatsAggregateEntity>> = dao.observeAllAggregates()
 
     suspend fun getSavedGameById(id: Long): SavedGameEntity? = dao.getSavedGameById(id)
 
@@ -100,8 +102,109 @@ class SudokuRepository(
                 completedAtEpochMs = now
             )
         )
+        val existing = dao.getAggregate(mode.name, difficulty.name)
+        val updated = if (existing == null) {
+            StatsAggregateEntity(
+                mode = mode.name,
+                difficulty = difficulty.name,
+                gamesPlayed = 1,
+                gamesWon = if (won) 1 else 0,
+                totalWinDurationSeconds = if (won) durationSeconds.toLong() else 0L,
+                bestTimeSeconds = if (won) durationSeconds else null,
+                bestGameHintsUsed = if (won) hintsUsed else null,
+                bestGameMistakes = if (won) mistakes else null,
+                bestGameCompletedAtEpochMs = if (won) now else null,
+                flawlessWins = if (won && mistakes == 0) 1 else 0
+            )
+        } else {
+            val isNewBest = won && (existing.bestTimeSeconds == null || durationSeconds < existing.bestTimeSeconds)
+            existing.copy(
+                gamesPlayed = existing.gamesPlayed + 1,
+                gamesWon = existing.gamesWon + if (won) 1 else 0,
+                totalWinDurationSeconds = existing.totalWinDurationSeconds + if (won) durationSeconds.toLong() else 0L,
+                bestTimeSeconds = if (isNewBest) durationSeconds else existing.bestTimeSeconds,
+                bestGameHintsUsed = if (isNewBest) hintsUsed else existing.bestGameHintsUsed,
+                bestGameMistakes = if (isNewBest) mistakes else existing.bestGameMistakes,
+                bestGameCompletedAtEpochMs = if (isNewBest) now else existing.bestGameCompletedAtEpochMs,
+                flawlessWins = existing.flawlessWins + if (won && mistakes == 0) 1 else 0
+            )
+        }
+        dao.upsertAggregate(updated)
+
+        val maxRecords = preferences.settingsFlow.first().maxHistoryRecords
+        if (maxRecords > 0) {
+            dao.pruneOldRecordsKeepingBest(maxRecords)
+        }
+
         if (won && savedGameId > 0L) {
             dao.deleteSavedGameById(savedGameId)
+        }
+    }
+
+    suspend fun deleteGameRecord(record: GameRecordEntity) {
+        dao.deleteRecordById(record.id)
+        val existing = dao.getAggregate(record.mode, record.difficulty) ?: return
+        val newGamesPlayed = (existing.gamesPlayed - 1).coerceAtLeast(0)
+        val newGamesWon = (existing.gamesWon - if (record.won) 1 else 0).coerceAtLeast(0)
+        val newTotalWinDuration = (existing.totalWinDurationSeconds - if (record.won) record.durationSeconds.toLong() else 0L).coerceAtLeast(0L)
+        val newFlawless = (existing.flawlessWins - if (record.won && record.mistakes == 0) 1 else 0).coerceAtLeast(0)
+
+        if (newGamesPlayed == 0) {
+            dao.deleteAggregatesByDifficulty(record.mode, record.difficulty)
+            return
+        }
+
+        val deletedWasBest = record.won &&
+            existing.bestTimeSeconds == record.durationSeconds &&
+            existing.bestGameCompletedAtEpochMs == record.completedAtEpochMs
+        if (deletedWasBest) {
+            val remainingBest = dao.getRecordsFor(record.mode, record.difficulty)
+                .filter { it.won }
+                .minByOrNull { it.durationSeconds }
+            dao.upsertAggregate(
+                existing.copy(
+                    gamesPlayed = newGamesPlayed,
+                    gamesWon = newGamesWon,
+                    totalWinDurationSeconds = newTotalWinDuration,
+                    bestTimeSeconds = remainingBest?.durationSeconds,
+                    bestGameHintsUsed = remainingBest?.hintsUsed,
+                    bestGameMistakes = remainingBest?.mistakes,
+                    bestGameCompletedAtEpochMs = remainingBest?.completedAtEpochMs,
+                    flawlessWins = newFlawless
+                )
+            )
+        } else {
+            dao.upsertAggregate(
+                existing.copy(
+                    gamesPlayed = newGamesPlayed,
+                    gamesWon = newGamesWon,
+                    totalWinDurationSeconds = newTotalWinDuration,
+                    flawlessWins = newFlawless
+                )
+            )
+        }
+    }
+
+    suspend fun clearRecordsForMode(mode: GameMode) {
+        dao.deleteRecordsByMode(mode.name)
+        dao.deleteAggregatesByMode(mode.name)
+    }
+
+    suspend fun clearRecordsForDifficulty(mode: GameMode, difficulty: Difficulty) {
+        dao.deleteRecordsByDifficulty(mode.name, difficulty.name)
+        dao.deleteAggregatesByDifficulty(mode.name, difficulty.name)
+    }
+
+    suspend fun clearAllRecords() {
+        dao.deleteAllRecords()
+        dao.deleteAllAggregates()
+    }
+
+    suspend fun updateMaxHistoryRecords(limit: Int) {
+        val cleanLimit = limit.coerceAtLeast(0)
+        preferences.setMaxHistoryRecords(cleanLimit)
+        if (cleanLimit > 0) {
+            dao.pruneOldRecordsKeepingBest(cleanLimit)
         }
     }
 

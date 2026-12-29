@@ -104,6 +104,7 @@ fun PureSudokuApp() {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val savedGames by viewModel.savedGames.collectAsStateWithLifecycle()
     val allRecords by viewModel.allRecords.collectAsStateWithLifecycle()
+    val allAggregates by viewModel.allAggregates.collectAsStateWithLifecycle()
     val gameState by viewModel.gameState.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
@@ -211,7 +212,13 @@ fun PureSudokuApp() {
                         }
 
                         composable(Routes.STATS) {
-                            StatsScreen(records = allRecords)
+                            StatsScreen(
+                                records = allRecords,
+                                aggregates = allAggregates,
+                                onDeleteRecord = viewModel::deleteGameRecord,
+                                onClearMode = viewModel::clearRecordsForMode,
+                                onClearDifficulty = viewModel::clearRecordsForDifficulty
+                            )
                         }
 
                         composable(Routes.SETTINGS) {
@@ -227,7 +234,9 @@ fun PureSudokuApp() {
                                 onMistakeLimitChange = viewModel::setMistakeLimitEnabled,
                                 onShowTimerChange = viewModel::setShowTimer,
                                 onCloseNotesOnInsertChange = viewModel::setCloseNotesPopupOnInsert,
-                                onShowCandidateIndicatorChange = viewModel::setShowExclusiveCandidateIndicator
+                                onShowCandidateIndicatorChange = viewModel::setShowExclusiveCandidateIndicator,
+                                onMaxHistoryRecordsChange = viewModel::setMaxHistoryRecords,
+                                onClearAllHistory = viewModel::clearAllRecords
                             )
                         }
 

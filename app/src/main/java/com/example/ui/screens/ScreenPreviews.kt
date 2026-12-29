@@ -157,6 +157,31 @@ internal fun StatsScreenPreview() {
     }
 }
 
+@Preview(name = "4b. Stats Pagination (412x915)", showBackground = true, widthDp = 412, heightDp = 915)
+@Preview(name = "4c. Stats Pagination Tall (412x1600)", showBackground = true, widthDp = 412, heightDp = 1600)
+@Composable
+internal fun StatsPaginationPreview() {
+    val baseTime = 1_700_000_000_000L
+    val sampleRecords = (1..25).map { idx ->
+        GameRecordEntity(
+            id = idx.toLong(),
+            mode = GameMode.CLASSIC.name,
+            difficulty = Difficulty.MEDIUM.name,
+            won = true,
+            durationSeconds = 220 + (idx * 17) % 180,
+            mistakes = idx % 3,
+            hintsUsed = idx % 2,
+            completedAtEpochMs = baseTime + idx * 86_400_000L
+        )
+    }
+    PureSudokuTheme {
+        StatsScreen(
+            records = sampleRecords,
+            initialExpandedDifficulty = Difficulty.MEDIUM.name
+        )
+    }
+}
+
 @Preview(name = "5. Settings", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 internal fun SettingsScreenPreview() {

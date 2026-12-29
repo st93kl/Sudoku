@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.GameRecordEntity
 import com.example.data.SavedGameEntity
+import com.example.data.StatsAggregateEntity
 import com.example.data.SudokuDao
 import com.example.data.SudokuRepository
 import com.example.data.UserPreferencesRepository
@@ -45,8 +46,60 @@ class SudokuUndoRedoTest {
             savedGames.value = savedGames.value.filterNot { it.id == id }
         }
         override fun observeAllRecords(): Flow<List<GameRecordEntity>> = records
+        override suspend fun getRecordsFor(mode: String, difficulty: String): List<GameRecordEntity> =
+            records.value.filter { it.mode == mode && it.difficulty == difficulty }
         override suspend fun insertRecord(record: GameRecordEntity) {
-            records.value = listOf(record) + records.value
+            val assignedId = if (record.id > 0L) record.id else nextId++
+            records.value = listOf(record.copy(id = assignedId)) + records.value
+        }
+        override suspend fun deleteRecordById(id: Long) {
+            records.value = records.value.filterNot { it.id == id }
+        }
+        override suspend fun deleteRecordsByMode(mode: String) {
+            records.value = records.value.filterNot { it.mode == mode }
+        }
+        override suspend fun deleteRecordsByDifficulty(mode: String, difficulty: String) {
+            records.value = records.value.filterNot { it.mode == mode && it.difficulty == difficulty }
+        }
+        override suspend fun deleteAllRecords() {
+            records.value = emptyList()
+        }
+        override suspend fun pruneOldRecordsKeepingBest(keepCount: Int) {
+            val bestIds = aggregates.value.mapNotNull { agg ->
+                records.value.firstOrNull {
+                    it.mode == agg.mode &&
+                        it.difficulty == agg.difficulty &&
+                        it.won &&
+                        it.durationSeconds == agg.bestTimeSeconds &&
+                        it.completedAtEpochMs == agg.bestGameCompletedAtEpochMs
+                }?.id
+            }.toSet()
+            val newestIds = records.value
+                .sortedByDescending { it.completedAtEpochMs }
+                .take(keepCount)
+                .map { it.id }
+                .toSet()
+            records.value = records.value.filter { it.id in newestIds || it.id in bestIds }
+        }
+
+        private val aggregates = MutableStateFlow<List<StatsAggregateEntity>>(emptyList())
+        override fun observeAllAggregates(): Flow<List<StatsAggregateEntity>> = aggregates
+        override suspend fun getAggregate(mode: String, difficulty: String): StatsAggregateEntity? =
+            aggregates.value.firstOrNull { it.mode == mode && it.difficulty == difficulty }
+        override suspend fun upsertAggregate(aggregate: StatsAggregateEntity) {
+            val remaining = aggregates.value.filterNot {
+                it.mode == aggregate.mode && it.difficulty == aggregate.difficulty
+            }
+            aggregates.value = remaining + aggregate
+        }
+        override suspend fun deleteAggregatesByMode(mode: String) {
+            aggregates.value = aggregates.value.filterNot { it.mode == mode }
+        }
+        override suspend fun deleteAggregatesByDifficulty(mode: String, difficulty: String) {
+            aggregates.value = aggregates.value.filterNot { it.mode == mode && it.difficulty == difficulty }
+        }
+        override suspend fun deleteAllAggregates() {
+            aggregates.value = emptyList()
         }
     }
 

@@ -10,8 +10,11 @@ The app includes step-by-step hints, interactive solving lessons, 10 paired ligh
 | :---: | :---: | :---: | :---: | :---: |
 | ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) | ![Settings](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png) |
 
-## Latest Release (`v2.4.2`)
+## Latest Release (`v2.5.0`)
 
+- **History Management & Auto-Prune**: Added an auto-prune setting in **Settings → History & Storage** (with a warning for high or unlimited limits) that keeps aggregate stats and best games intact.
+- **Scrollable History Sub-Window & Pagination**: Expanded difficulty cards now scroll in a compact sub-window paginated at 20 rows per page (`Show more`).
+- **Swipe-to-Delete & Clear Controls**: Added single-row swipe-to-delete plus **Clear** buttons for each difficulty, each mode, and all history with irreversible confirmation dialogs.
 - **Larger `Notes + Pin` Bar**: Increased the `Notes + Pin` bar to `28.dp` in both portrait and landscape layouts for easier tapping.
 - **Statistics Table Color Fix**: Unified the text color across all columns in the highlighted best-time row.
 - **Cell Hold for All Notes**: Hold any empty cell when Pin mode is off to open the notes pop-up, with updated mode tips.

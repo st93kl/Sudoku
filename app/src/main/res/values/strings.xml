@@ -64,8 +64,23 @@
     <string name="stats_perfect">Flawless</string>
     <string name="stats_empty_title">No games completed yet</string>
     <string name="stats_empty_subtitle">Finish your first puzzle to track times, accuracy, and streaks.</string>
+    <string name="stats_clear_mode">Clear</string>
+    <string name="stats_clear_difficulty">Clear</string>
+    <string name="stats_clear_confirm_action">Delete</string>
+    <string name="stats_clear_cancel_action">Cancel</string>
+    <string name="stats_delete_record">Delete record</string>
+    <string name="stats_show_more">Show more (%1$d left)</string>
 
     <!-- Settings -->
+    <string name="settings_history_section">History &amp; Storage</string>
+    <string name="settings_autoprune_title">Auto-prune detailed history</string>
+    <string name="settings_autoprune_desc">Oldest game rows are removed automatically. Aggregate totals and best games are always kept.</string>
+    <string name="settings_autoprune_warning">High or unlimited values can increase memory use and slow down the Statistics screen.</string>
+    <string name="settings_autoprune_unlimited">Unlimited</string>
+    <string name="settings_clear_all_history">Clear all history</string>
+    <string name="settings_clear_all_history_value">Delete</string>
+    <string name="settings_clear_all_confirm_title">Clear all game history?</string>
+    <string name="settings_clear_all_confirm_body">This permanently deletes all saved game records, statistics, and best times. You cannot undo this action.</string>
     <string name="settings_title">Appearance &amp; Rules</string>
     <string name="settings_theme_section">Color Theme</string>
     <string name="settings_grid_style_section">Grid Style</string>

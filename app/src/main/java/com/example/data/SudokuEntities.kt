@@ -36,3 +36,20 @@ data class GameRecordEntity(
     val hintsUsed: Int,
     val completedAtEpochMs: Long
 )
+
+@Entity(
+    tableName = "stats_aggregates",
+    primaryKeys = ["mode", "difficulty"]
+)
+data class StatsAggregateEntity(
+    val mode: String,
+    val difficulty: String,
+    val gamesPlayed: Int = 0,
+    val gamesWon: Int = 0,
+    val totalWinDurationSeconds: Long = 0L,
+    val bestTimeSeconds: Int? = null,
+    val bestGameHintsUsed: Int? = null,
+    val bestGameMistakes: Int? = null,
+    val bestGameCompletedAtEpochMs: Long? = null,
+    val flawlessWins: Int = 0
+)

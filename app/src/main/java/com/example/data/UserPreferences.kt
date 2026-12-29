@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.engine.GridStyle
@@ -28,8 +29,15 @@ data class UserSettings(
     val showTimer: Boolean = true,
     val closeNotesPopupOnInsert: Boolean = false,
     val showExclusiveCandidateIndicator: Boolean = false,
+    val maxHistoryRecords: Int = DEFAULT_MAX_HISTORY_RECORDS,
     val techniqueMastery: Map<String, Int> = emptyMap()
-)
+) {
+    companion object {
+        const val DEFAULT_MAX_HISTORY_RECORDS = 500
+        const val HIGH_HISTORY_WARNING_THRESHOLD = 1000
+        val HISTORY_LIMIT_OPTIONS = listOf(100, 250, 500, 1000, 2500, 0)
+    }
+}
 
 class UserPreferencesRepository(context: Context) {
     private val dataStore = context.applicationContext.sudokuPreferencesDataStore
@@ -46,6 +54,7 @@ class UserPreferencesRepository(context: Context) {
         val SHOW_TIMER = booleanPreferencesKey("show_timer")
         val CLOSE_NOTES_POPUP_ON_INSERT = booleanPreferencesKey("close_notes_popup_on_insert")
         val SHOW_EXCLUSIVE_CANDIDATE_INDICATOR = booleanPreferencesKey("show_exclusive_candidate_indicator")
+        val MAX_HISTORY_RECORDS = intPreferencesKey("max_history_records")
         val TECHNIQUE_MASTERY = stringPreferencesKey("technique_mastery")
     }
 
@@ -62,6 +71,7 @@ class UserPreferencesRepository(context: Context) {
             showTimer = prefs[Keys.SHOW_TIMER] ?: true,
             closeNotesPopupOnInsert = prefs[Keys.CLOSE_NOTES_POPUP_ON_INSERT] ?: false,
             showExclusiveCandidateIndicator = prefs[Keys.SHOW_EXCLUSIVE_CANDIDATE_INDICATOR] ?: false,
+            maxHistoryRecords = prefs[Keys.MAX_HISTORY_RECORDS] ?: UserSettings.DEFAULT_MAX_HISTORY_RECORDS,
             techniqueMastery = deserializeMastery(prefs[Keys.TECHNIQUE_MASTERY])
         )
     }
@@ -108,6 +118,10 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setShowExclusiveCandidateIndicator(enabled: Boolean) {
         dataStore.edit { it[Keys.SHOW_EXCLUSIVE_CANDIDATE_INDICATOR] = enabled }
+    }
+
+    suspend fun setMaxHistoryRecords(limit: Int) {
+        dataStore.edit { it[Keys.MAX_HISTORY_RECORDS] = limit.coerceAtLeast(0) }
     }
 
     suspend fun incrementTechniqueMastery(lessonId: String) {

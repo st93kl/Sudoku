@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActiveGameSummary
 import com.example.data.GameRecordEntity
+import com.example.data.StatsAggregateEntity
 import com.example.data.SudokuRepository
 import com.example.data.UserSettings
 import com.example.engine.BoardUtils
@@ -160,6 +161,13 @@ class SudokuViewModel(
         )
 
     val allRecords: StateFlow<List<GameRecordEntity>> = repository.allRecordsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    val allAggregates: StateFlow<List<StatsAggregateEntity>> = repository.allAggregatesFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -717,6 +725,11 @@ class SudokuViewModel(
     fun setShowTimer(enabled: Boolean) = viewModelScope.launch { repository.preferences.setShowTimer(enabled) }
     fun setCloseNotesPopupOnInsert(enabled: Boolean) = viewModelScope.launch { repository.preferences.setCloseNotesPopupOnInsert(enabled) }
     fun setShowExclusiveCandidateIndicator(enabled: Boolean) = viewModelScope.launch { repository.preferences.setShowExclusiveCandidateIndicator(enabled) }
+    fun setMaxHistoryRecords(limit: Int) = viewModelScope.launch { repository.updateMaxHistoryRecords(limit) }
+    fun deleteGameRecord(record: GameRecordEntity) = viewModelScope.launch { repository.deleteGameRecord(record) }
+    fun clearRecordsForMode(mode: GameMode) = viewModelScope.launch { repository.clearRecordsForMode(mode) }
+    fun clearRecordsForDifficulty(mode: GameMode, difficulty: Difficulty) = viewModelScope.launch { repository.clearRecordsForDifficulty(mode, difficulty) }
+    fun clearAllRecords() = viewModelScope.launch { repository.clearAllRecords() }
     fun recordTechniquePractice(lessonId: String) = viewModelScope.launch { repository.preferences.incrementTechniqueMastery(lessonId) }
 
     private fun applyDigitToCell(cell: Int, digit: Int, forceDigitPlacement: Boolean = false) {
@@ -827,7 +840,10 @@ class SudokuViewModel(
         val solved = (0 until 81).all { state.currentBoard[it] == puzzle.solutionBoard[it] }
         if (solved) {
             timerJob?.cancel()
-            val prevBest = allRecords.value
+            val aggBest = allAggregates.value
+                .firstOrNull { it.mode == puzzle.mode.name && it.difficulty == puzzle.difficulty.name }
+                ?.bestTimeSeconds
+            val prevBest = aggBest ?: allRecords.value
                 .filter {
                     it.won &&
                         it.mode == puzzle.mode.name &&
