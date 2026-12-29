@@ -1004,7 +1004,7 @@ private fun GameActionToolbar(
                     vertical = true,
                     onClick = onToggleNotesAndPin,
                     modifier = Modifier
-                        .width(19.dp)
+                        .width(28.dp)
                         .fillMaxHeight()
                 )
                 Column(
@@ -1038,7 +1038,7 @@ private fun GameActionToolbar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 2.dp)
-                        .height(20.dp)
+                        .height(28.dp)
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
                     notesButton(Modifier.weight(1f))
@@ -1091,13 +1091,13 @@ private fun NotesPinComboBar(
                     imageVector = if (active) Icons.Rounded.Edit else Icons.Outlined.Edit,
                     contentDescription = "Notes + Pin",
                     tint = contentColor,
-                    modifier = Modifier.size(11.dp)
+                    modifier = Modifier.size(13.dp)
                 )
                 Icon(
                     imageVector = if (active) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(11.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
         } else {
@@ -1110,13 +1110,13 @@ private fun NotesPinComboBar(
                     imageVector = if (active) Icons.Rounded.Edit else Icons.Outlined.Edit,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = "Notes + Pin",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = BodyFontFamily,
-                        fontSize = 10.sp
+                        fontSize = 11.sp
                     ),
                     color = contentColor,
                     maxLines = 1
@@ -1125,7 +1125,7 @@ private fun NotesPinComboBar(
                     imageVector = if (active) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }

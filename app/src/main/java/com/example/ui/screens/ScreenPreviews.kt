@@ -47,6 +47,7 @@ internal fun HomeScreenPreview() {
 }
 
 @Preview(name = "2. Game", showBackground = true, widthDp = 412, heightDp = 915)
+@Preview(name = "2b. Game Landscape", showBackground = true, widthDp = 915, heightDp = 412)
 @Composable
 internal fun GameScreenPreview() {
     val initialBoard = intArrayOf(
