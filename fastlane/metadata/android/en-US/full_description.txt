@@ -1,4 +1,4 @@
-Sudoku Pure is a clean, offline, distraction-free Sudoku app for Android.
+Sudoku is a clean, offline, distraction-free Sudoku app for Android.
 
 Features:
 - Three game modes: Classic, Killer (sum cages), and Greater Than (inequality signs)

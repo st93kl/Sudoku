@@ -1,4 +1,4 @@
-const GITHUB_RELEASES_URL = "https://api.github.com/repos/st93kl/Sudoku-Pure/releases?per_page=30";
+const GITHUB_RELEASES_URL = "https://api.github.com/repos/st93kl/Sudoku/releases?per_page=30";
 const KV_LATEST_KEY = "latest_release";
 const KV_HISTORY_KEY = "daily_history";
 const JWKS_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -307,7 +307,7 @@ function renderDashboard(snapshot, history, refreshError = "") {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sudoku Pure · Release Dashboard</title>
+  <title>Sudoku · Release Dashboard</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f1f5f9; margin: 0; padding: 28px 16px 48px; }
@@ -341,7 +341,7 @@ function renderDashboard(snapshot, history, refreshError = "") {
     ${bannerHtml}
     <div class="header">
       <div>
-        <h1>Sudoku Pure · Release Stats</h1>
+        <h1>Sudoku · Release Stats</h1>
         <div class="sub">Updated ${snapshot.updatedAt} · Daily cron at 00:00 UTC</div>
       </div>
       <form method="POST" action="/refresh">

@@ -292,7 +292,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.settings_about_license_value)) },
             text = {
                 Text(
-                    text = "Sudoku Pure is free software licensed under the GNU General Public License, Version 3 (29 June 2007).\n\nYou may redistribute and modify it under the terms of the GPL-3.0 as published by the Free Software Foundation.",
+                    text = "Sudoku is free software licensed under the GNU General Public License, Version 3 (29 June 2007).\n\nYou may redistribute and modify it under the terms of the GPL-3.0 as published by the Free Software Foundation.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -383,7 +383,7 @@ internal fun buildFeatureRequestIssueUri(
         }
         append("---\nApp Version: $versionName ($versionCode)")
     }
-    return Uri.parse("https://github.com/st93kl/Sudoku-Pure/issues/new")
+    return Uri.parse("https://github.com/st93kl/Sudoku/issues/new")
         .buildUpon()
         .appendQueryParameter("labels", "enhancement")
         .appendQueryParameter("title", cleanTitle)

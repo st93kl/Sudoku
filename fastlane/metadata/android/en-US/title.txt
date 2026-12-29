@@ -1,1 +1,1 @@
-Sudoku Pure
+Sudoku

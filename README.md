@@ -1,6 +1,6 @@
-# Sudoku Pure
+# Sudoku
 
-Sudoku Pure is a clean, offline, ad-free Android Sudoku app. It supports Classic, Killer, and Greater Than puzzle modes across seven difficulty levels.
+Sudoku is a clean, offline, ad-free Android Sudoku app. It supports Classic, Killer, and Greater Than puzzle modes across seven difficulty levels.
 
 The app includes step-by-step hints, interactive solving lessons, 10 paired light and dark themes, multiple saved games, and local progress storage with Room and DataStore.
 
@@ -25,9 +25,9 @@ The app includes step-by-step hints, interactive solving lessons, 10 paired ligh
 
 ## Download and Install
 
-You can download the signed APK from [GitHub Releases](https://github.com/st93kl/Sudoku-Pure/releases) or install via **Komi Store**.
+You can download the signed APK from [GitHub Releases](https://github.com/st93kl/Sudoku/releases) or install via **Komi Store**.
 
-1. Open the [Releases](https://github.com/st93kl/Sudoku-Pure/releases) page on your Android device.
+1. Open the [Releases](https://github.com/st93kl/Sudoku/releases) page on your Android device.
 2. Download `app-release.apk` from the latest release.
 3. Open the downloaded file to install the app.
 

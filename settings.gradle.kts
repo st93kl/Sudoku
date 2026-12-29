@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Sudoku Pure"
+rootProject.name = "Sudoku"
 
 include(":app")

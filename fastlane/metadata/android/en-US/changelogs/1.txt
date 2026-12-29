@@ -1,4 +1,4 @@
-Initial release of Sudoku Pure:
+Initial release of Sudoku:
 - Classic, Killer, and Greater Than Sudoku modes
 - Seven difficulty levels and daily challenges
 - Step-by-step educational hints and solving techniques
