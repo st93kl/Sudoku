@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -66,13 +69,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -101,6 +108,8 @@ import com.example.ui.theme.BodyFontFamily
 import com.example.ui.theme.LocalSudokuBoardColors
 import com.example.ui.theme.MonoFontFamily
 import com.example.viewmodel.GameUiState
+import kotlin.math.PI
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -191,6 +200,45 @@ fun GameScreen(
 
         val puzzle = state.puzzle
         val boardColors = LocalSudokuBoardColors.current
+
+        val puzzleKey = remember(state.savedGameId, puzzle) {
+            state.savedGameId to puzzle.initialBoard.contentHashCode()
+        }
+        var previousRemaining by remember(puzzleKey) { mutableStateOf(state.remainingCounts) }
+        var previousBoard by remember(puzzleKey) { mutableStateOf(state.currentBoard) }
+        var completedWaveDigit by remember(puzzleKey) { mutableStateOf<Int?>(null) }
+        var completedWaveOriginCell by remember(puzzleKey) { mutableIntStateOf(-1) }
+        var completedWaveToken by remember(puzzleKey) { mutableIntStateOf(0) }
+        val completedWaveProgress = remember(puzzleKey) { Animatable(0f) }
+
+        LaunchedEffect(state.currentBoard) {
+            val newRemaining = state.remainingCounts
+            val justCompleted = (1..9).firstOrNull { d ->
+                (previousRemaining[d] ?: 0) > 0 && (newRemaining[d] ?: 0) == 0
+            }
+            if (justCompleted != null) {
+                val origin = (0 until 81).firstOrNull { idx ->
+                    previousBoard[idx] != justCompleted && state.currentBoard[idx] == justCompleted
+                } ?: state.selectedCell
+                completedWaveDigit = justCompleted
+                completedWaveOriginCell = origin
+                completedWaveToken++
+            }
+            previousRemaining = newRemaining
+            previousBoard = state.currentBoard
+        }
+
+        LaunchedEffect(completedWaveToken) {
+            if (completedWaveToken > 0) {
+                completedWaveProgress.snapTo(0f)
+                completedWaveProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 900, easing = LinearEasing)
+                )
+                completedWaveDigit = null
+            }
+        }
+
         val handleCellLongPress: (Int) -> Unit = { cell ->
             if (
                 !state.isPaused &&
@@ -231,6 +279,9 @@ fun GameScreen(
                         onCellLongPress = handleCellLongPress,
                         onTogglePause = onTogglePause,
                         onRestart = onRestart,
+                        completedWaveDigit = completedWaveDigit,
+                        completedWaveOriginCell = completedWaveOriginCell,
+                        completedWaveProgress = completedWaveProgress.value,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -281,6 +332,8 @@ fun GameScreen(
                             pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
                             isNotesMode = state.isNotesMode,
                             compactGrid = true,
+                            completedWaveDigit = completedWaveDigit,
+                            completedWaveProgress = completedWaveProgress.value,
                             onDigitTap = onDigitTap,
                             onDigitLongPress = onDigitLongPress
                         )
@@ -352,6 +405,9 @@ fun GameScreen(
                             onCellLongPress = handleCellLongPress,
                             onTogglePause = onTogglePause,
                             onRestart = onRestart,
+                            completedWaveDigit = completedWaveDigit,
+                            completedWaveOriginCell = completedWaveOriginCell,
+                            completedWaveProgress = completedWaveProgress.value,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f, fill = false)
@@ -386,6 +442,8 @@ fun GameScreen(
                             pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
                             isNotesMode = state.isNotesMode,
                             compactGrid = false,
+                            completedWaveDigit = completedWaveDigit,
+                            completedWaveProgress = completedWaveProgress.value,
                             onDigitTap = onDigitTap,
                             onDigitLongPress = onDigitLongPress
                         )
@@ -853,6 +911,9 @@ private fun GameBoardContainer(
     onCellLongPress: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onRestart: () -> Unit,
+    completedWaveDigit: Int? = null,
+    completedWaveOriginCell: Int = -1,
+    completedWaveProgress: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -869,6 +930,9 @@ private fun GameBoardContainer(
                 settings = settings,
                 onCellTap = onCellTap,
                 onCellLongPress = onCellLongPress,
+                completedWaveDigit = completedWaveDigit,
+                completedWaveOriginCell = completedWaveOriginCell,
+                completedWaveProgress = completedWaveProgress,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -1195,43 +1259,76 @@ private fun NumberKeypad(
     pinnedDigit: Int?,
     isNotesMode: Boolean,
     compactGrid: Boolean = false,
+    completedWaveDigit: Int? = null,
+    completedWaveProgress: Float = 0f,
     onDigitTap: (Int) -> Unit,
     onDigitLongPress: (Int) -> Unit
 ) {
+    val boardColors = LocalSudokuBoardColors.current
     val digitKey: @Composable (Int, Modifier) -> Unit = { digit, keyModifier ->
         val remaining = remainingCounts[digit] ?: 0
         val unnotedBoxes = unnotedBoxCounts[digit] ?: 9
         val isCompleted = remaining == 0
         val isPinned = pinnedDigit == digit
-        val bgColor = when {
+        val keyPulse = if (
+            completedWaveDigit == digit &&
+            completedWaveProgress > 0f &&
+            completedWaveProgress < 1f
+        ) {
+            sin(completedWaveProgress * PI).toFloat()
+        } else {
+            0f
+        }
+        val baseBgColor = when {
             isPinned -> MaterialTheme.colorScheme.primary
             isCompleted -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
             else -> MaterialTheme.colorScheme.surfaceContainerLowest
         }
-        val digitColor = when {
+        val bgColor = if (keyPulse > 0f) {
+            lerp(baseBgColor, boardColors.successAccent.copy(alpha = 0.24f), keyPulse)
+        } else {
+            baseBgColor
+        }
+        val baseDigitColor = when {
             isPinned -> MaterialTheme.colorScheme.onPrimary
             isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             isNotesMode -> MaterialTheme.colorScheme.secondary
             else -> MaterialTheme.colorScheme.primary
         }
-        val indicatorColor = if (isPinned) {
-            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+        val digitColor = if (keyPulse > 0f) {
+            lerp(baseDigitColor, boardColors.successAccent, keyPulse)
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+            baseDigitColor
+        }
+        val indicatorColor = when {
+            keyPulse > 0f -> lerp(MaterialTheme.colorScheme.onSurfaceVariant, boardColors.successAccent, keyPulse)
+            isPinned -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(
                 alpha = if (isCompleted) 0.45f else 0.78f
             )
         }
+        val baseBorderColor = if (isPinned) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant
+        val borderColor = if (keyPulse > 0f) {
+            lerp(baseBorderColor, boardColors.successAccent, keyPulse)
+        } else {
+            baseBorderColor
+        }
+        val keyScale = 1f + 0.14f * keyPulse
 
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = bgColor,
             border = BorderStroke(
-                width = if (isPinned) 1.5.dp else 1.dp,
-                color = if (isPinned) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant
+                width = if (isPinned || keyPulse > 0.1f) 1.5.dp else 1.dp,
+                color = borderColor
             ),
             modifier = keyModifier
                 .height(if (compactGrid) 48.dp else 60.dp)
+                .graphicsLayer {
+                    scaleX = keyScale
+                    scaleY = keyScale
+                }
                 .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                     onClick = { onDigitTap(digit) },

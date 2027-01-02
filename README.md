@@ -10,8 +10,10 @@ The app includes step-by-step hints, interactive solving lessons, 10 paired ligh
 | :---: | :---: | :---: | :---: | :---: |
 | ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) | ![Settings](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png) |
 
-## Latest Release (`v2.5.0`)
+## Latest Release (`v2.6.0`)
 
+- **Completed-Digit Wave Animation**: Placing the 9th copy of a digit triggers a staggered wave pulse across all 9 matching board cells and the keypad key.
+- **Logical Hint Explanations**: Revealed hints now cite exact blocking peers for Naked/Hidden Singles and trace **Forcing Chain** contradiction proofs instead of vague solver fallbacks.
 - **History Management & Auto-Prune**: Added an auto-prune setting in **Settings → History & Storage** (with a warning for high or unlimited limits) that keeps aggregate stats and best games intact.
 - **Scrollable History Sub-Window & Pagination**: Expanded difficulty cards now scroll in a compact sub-window paginated at 20 rows per page (`Show more`).
 - **Swipe-to-Delete & Clear Controls**: Added single-row swipe-to-delete plus **Clear** buttons for each difficulty, each mode, and all history with irreversible confirmation dialogs.

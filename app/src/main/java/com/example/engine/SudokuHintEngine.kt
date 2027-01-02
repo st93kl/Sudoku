@@ -188,11 +188,12 @@ object SudokuHintEngine {
             if (board[i] == 0 && candidates[i].size == 1) {
                 val digit = candidates[i].first()
                 val eliminators = BoardUtils.peersOf(i).filter { board[it] != 0 }.toSet()
+                val proof = explainBlockedDigits(board, i, digit)
                 return SudokuHint(
                     techniqueName = "Naked Single",
                     stepOneTitle = "Focus on ${BoardUtils.cellLabel(i)}",
                     stepOneExplanation = "Check every digit already placed in Row ${BoardUtils.rowOf(i) + 1}, Column ${BoardUtils.colOf(i) + 1}, and Box ${BoardUtils.boxOf(i) + 1}. Eight digits are already eliminated for ${BoardUtils.cellLabel(i)}.",
-                    stepTwoExplanation = "The only remaining candidate for ${BoardUtils.cellLabel(i)} is $digit. Place $digit there.",
+                    stepTwoExplanation = "$proof Only $digit remains, so place $digit in ${BoardUtils.cellLabel(i)}.",
                     targetCell = i,
                     suggestedDigit = digit,
                     focusCells = eliminators
@@ -209,7 +210,10 @@ object SudokuHintEngine {
         // 7. Naked Pair (if it eliminates user notes)
         findNakedPair(board, candidates, notes)?.let { return it }
 
-        // 8. Guided deduction for advanced boards (most constrained empty cell)
+        // 8. Forcing Chain (prove why wrong candidates lead to a direct contradiction)
+        findForcingChainHint(board, solution, candidates, mode, cages, inequalities)?.let { return it }
+
+        // 9. Guided deduction fallback (most constrained empty cell with explicit peer summary)
         val bestEmpty = (0 until 81)
             .filter { board[it] == 0 }
             .minByOrNull { candidates[it].size.takeIf { s -> s > 0 } ?: 10 }
@@ -218,15 +222,231 @@ object SudokuHintEngine {
         val digit = solution[bestEmpty]
         val contextPeers = BoardUtils.peersOf(bestEmpty).filter { board[it] != 0 }.toSet()
         val candsText = candidates[bestEmpty].sorted().joinToString(", ")
+        val wrongCands = candidates[bestEmpty].filter { it != digit }.sorted()
+        val wrongText = if (wrongCands.isNotEmpty()) wrongCands.joinToString(", ") else "other digits"
+        val peerSummary = explainBlockedDigits(board, bestEmpty, digit)
         return SudokuHint(
             techniqueName = "Guided Deduction",
             stepOneTitle = "Narrow Down ${BoardUtils.cellLabel(bestEmpty)}",
             stepOneExplanation = "Cell ${BoardUtils.cellLabel(bestEmpty)} is one of the tightest spots on the board with candidates {$candsText}. Trace how each candidate interacts with its peers.",
-            stepTwoExplanation = "Only $digit leads to a valid completion of the grid. Place $digit in ${BoardUtils.cellLabel(bestEmpty)}.",
+            stepTwoExplanation = "$peerSummary Testing {$wrongText} in ${BoardUtils.cellLabel(bestEmpty)} forces a contradiction in a later step, so place $digit in ${BoardUtils.cellLabel(bestEmpty)}.",
             targetCell = bestEmpty,
             suggestedDigit = digit,
             focusCells = contextPeers
         )
+    }
+
+    private fun explainBlockedDigits(board: IntArray, targetCell: Int, keepDigit: Int): String {
+        val blockers = mutableListOf<String>()
+        val seenDigits = HashSet<Int>()
+        for (d in 1..9) {
+            if (d == keepDigit) continue
+            val peer = BoardUtils.peersOf(targetCell).firstOrNull { board[it] == d }
+            if (peer != null && seenDigits.add(d)) {
+                blockers.add("$d (${BoardUtils.cellLabel(peer)})")
+            }
+        }
+        return if (blockers.isNotEmpty()) {
+            "Peers already eliminate ${blockers.joinToString(", ")}."
+        } else {
+            "Its row, column, and box eliminate all other digits."
+        }
+    }
+
+    private fun explainHiddenSingleBlockers(
+        board: IntArray,
+        unitCells: List<Int>,
+        targetCell: Int,
+        digit: Int
+    ): String {
+        val reasons = mutableListOf<String>()
+        val otherEmpty = unitCells.filter { it != targetCell && board[it] == 0 }
+        for (cell in otherEmpty) {
+            val blocker = BoardUtils.peersOf(cell).firstOrNull { board[it] == digit }
+            if (blocker != null) {
+                reasons.add("${BoardUtils.cellLabel(cell)} by $digit at ${BoardUtils.cellLabel(blocker)}")
+            }
+            if (reasons.size >= 3) break
+        }
+        if (reasons.isEmpty()) return ""
+        val extra = if (otherEmpty.size > reasons.size) ", and the remaining squares are also blocked" else ""
+        return "Blocked: ${reasons.joinToString("; ")}$extra. "
+    }
+
+    private data class ChainProof(
+        val wrongDigit: Int,
+        val steps: List<Pair<Int, Int>>, // (cell, digit)
+        val contradiction: String,
+        val involvedCells: Set<Int>
+    )
+
+    private fun findForcingChainHint(
+        board: IntArray,
+        solution: IntArray,
+        candidates: Array<Set<Int>>,
+        mode: GameMode,
+        cages: List<KillerCage>,
+        inequalities: List<InequalityEdge>
+    ): SudokuHint? {
+        if (mode != GameMode.CLASSIC) return null
+        val emptyCells = (0 until 81)
+            .filter { board[it] == 0 && candidates[it].size >= 2 }
+            .sortedBy { candidates[it].size }
+            .take(10)
+
+        var bestCell = -1
+        var bestProofs: List<ChainProof> = emptyList()
+        var bestScore = Int.MAX_VALUE
+
+        for (cell in emptyCells) {
+            val correctDigit = solution[cell]
+            val wrongDigits = candidates[cell].filter { it != correctDigit }.sorted()
+            if (wrongDigits.isEmpty()) continue
+
+            val proofs = mutableListOf<ChainProof>()
+            var allProven = true
+            for (wrong in wrongDigits) {
+                val proof = propagateContradiction(board, cell, wrong, mode, cages, inequalities)
+                if (proof == null) {
+                    allProven = false
+                    break
+                }
+                proofs.add(proof)
+            }
+            if (allProven) {
+                val totalSteps = proofs.sumOf { it.steps.size }
+                val score = wrongDigits.size * 10 + totalSteps
+                if (score < bestScore) {
+                    bestScore = score
+                    bestCell = cell
+                    bestProofs = proofs
+                }
+            }
+        }
+
+        if (bestCell == -1 || bestProofs.isEmpty()) return null
+        val correctDigit = solution[bestCell]
+        val candsText = candidates[bestCell].sorted().joinToString(", ")
+        val targetLabel = BoardUtils.cellLabel(bestCell)
+
+        val focusCells = buildSet {
+            addAll(BoardUtils.peersOf(bestCell).filter { board[it] != 0 })
+            bestProofs.forEach { addAll(it.involvedCells) }
+        }
+
+        val proofText = bestProofs.joinToString(" ") { proof ->
+            val chainSummary = if (proof.steps.isNotEmpty()) {
+                val shown = proof.steps.take(4).joinToString(" → ") { (c, d) ->
+                    "${BoardUtils.cellLabel(c)}=$d"
+                }
+                val more = if (proof.steps.size > 4) " → ..." else ""
+                "If $targetLabel=${proof.wrongDigit}, forced moves give $shown$more, which leaves ${proof.contradiction}."
+            } else {
+                "If $targetLabel=${proof.wrongDigit}, ${proof.contradiction}."
+            }
+            chainSummary
+        }
+
+        return SudokuHint(
+            techniqueName = "Forcing Chain",
+            stepOneTitle = "Test Candidates in $targetLabel",
+            stepOneExplanation = "Cell $targetLabel has candidates {$candsText}. Try assuming each digit other than $correctDigit and follow the forced placements to see if a conflict appears.",
+            stepTwoExplanation = "$proofText Therefore $targetLabel must be $correctDigit.",
+            targetCell = bestCell,
+            suggestedDigit = correctDigit,
+            focusCells = focusCells
+        )
+    }
+
+    private fun propagateContradiction(
+        originalBoard: IntArray,
+        testCell: Int,
+        testDigit: Int,
+        mode: GameMode,
+        cages: List<KillerCage>,
+        inequalities: List<InequalityEdge>
+    ): ChainProof? {
+        val sim = originalBoard.copyOf()
+        sim[testCell] = testDigit
+        val steps = mutableListOf<Pair<Int, Int>>()
+        val involved = mutableSetOf(testCell)
+
+        repeat(16) {
+            val cands = computeCandidates(sim, mode, cages, inequalities)
+
+            // Check empty cell with zero candidates
+            for (i in 0 until 81) {
+                if (sim[i] == 0 && cands[i].isEmpty()) {
+                    involved.add(i)
+                    return ChainProof(
+                        wrongDigit = testDigit,
+                        steps = steps,
+                        contradiction = "${BoardUtils.cellLabel(i)} with no valid candidates",
+                        involvedCells = involved
+                    )
+                }
+            }
+
+            // Check unit with no spot for a missing digit
+            for (unitIdx in 0 until 9) {
+                val units = listOf(
+                    "Row ${unitIdx + 1}" to BoardUtils.rowCells(unitIdx),
+                    "Column ${unitIdx + 1}" to BoardUtils.colCells(unitIdx),
+                    "Box ${unitIdx + 1}" to BoardUtils.boxCells(unitIdx)
+                )
+                for ((unitName, cells) in units) {
+                    for (d in 1..9) {
+                        if (cells.any { sim[it] == d }) continue
+                        if (cells.none { sim[it] == 0 && d in cands[it] }) {
+                            return ChainProof(
+                                wrongDigit = testDigit,
+                                steps = steps,
+                                contradiction = "no valid spot for $d in $unitName",
+                                involvedCells = involved
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Propagate one Naked Single
+            val nakedIdx = (0 until 81).firstOrNull { sim[it] == 0 && cands[it].size == 1 }
+            if (nakedIdx != null) {
+                val d = cands[nakedIdx].first()
+                sim[nakedIdx] = d
+                steps.add(nakedIdx to d)
+                involved.add(nakedIdx)
+                return@repeat
+            }
+
+            // Propagate one Hidden Single (box, row, col)
+            var foundHidden = false
+            outer@ for (unitIdx in 0 until 9) {
+                val unitCellLists = listOf(
+                    BoardUtils.boxCells(unitIdx),
+                    BoardUtils.rowCells(unitIdx),
+                    BoardUtils.colCells(unitIdx)
+                )
+                for (cells in unitCellLists) {
+                    for (d in 1..9) {
+                        if (cells.any { sim[it] == d }) continue
+                        val spots = cells.filter { sim[it] == 0 && d in cands[it] }
+                        if (spots.size == 1) {
+                            val target = spots.first()
+                            sim[target] = d
+                            steps.add(target to d)
+                            involved.add(target)
+                            foundHidden = true
+                            break@outer
+                        }
+                    }
+                }
+            }
+
+            if (!foundHidden) return null
+        }
+
+        return null
     }
 
     private fun findHiddenSingle(
@@ -244,11 +464,12 @@ object SudokuHintEngine {
                         if (c == target || board[c] != 0) emptyList()
                         else BoardUtils.peersOf(c).filter { board[it] == d }
                     }.toSet()
+                    val proof = explainHiddenSingleBlockers(board, cells, target, d)
                     return SudokuHint(
                         techniqueName = "Hidden Single (Box)",
                         stepOneTitle = "Scan Box ${box + 1} for $d",
                         stepOneExplanation = "Look at every empty square inside Box ${box + 1}. Existing ${d}s in neighboring rows and columns block all other squares.",
-                        stepTwoExplanation = "${BoardUtils.cellLabel(target)} is the only square in Box ${box + 1} that can hold $d.",
+                        stepTwoExplanation = "${proof}${BoardUtils.cellLabel(target)} is the only square in Box ${box + 1} that can hold $d.",
                         targetCell = target,
                         suggestedDigit = d,
                         focusCells = blockers + cells.filter { it != target && board[it] == 0 }
@@ -268,11 +489,12 @@ object SudokuHintEngine {
                         if (c == target || board[c] != 0) emptyList()
                         else BoardUtils.peersOf(c).filter { board[it] == d }
                     }.toSet()
+                    val proof = explainHiddenSingleBlockers(board, cells, target, d)
                     return SudokuHint(
                         techniqueName = "Hidden Single (Row)",
                         stepOneTitle = "Scan Row ${row + 1} for $d",
                         stepOneExplanation = "Trace where the digit $d can legally sit across Row ${row + 1}. Columns and boxes rule out every square except one.",
-                        stepTwoExplanation = "Only ${BoardUtils.cellLabel(target)} can contain $d in Row ${row + 1}.",
+                        stepTwoExplanation = "${proof}Only ${BoardUtils.cellLabel(target)} can contain $d in Row ${row + 1}.",
                         targetCell = target,
                         suggestedDigit = d,
                         focusCells = blockers
@@ -292,11 +514,12 @@ object SudokuHintEngine {
                         if (c == target || board[c] != 0) emptyList()
                         else BoardUtils.peersOf(c).filter { board[it] == d }
                     }.toSet()
+                    val proof = explainHiddenSingleBlockers(board, cells, target, d)
                     return SudokuHint(
                         techniqueName = "Hidden Single (Column)",
                         stepOneTitle = "Scan Column ${col + 1} for $d",
                         stepOneExplanation = "Check every empty square down Column ${col + 1} for digit $d. Rows and boxes eliminate all but one spot.",
-                        stepTwoExplanation = "${BoardUtils.cellLabel(target)} is the only valid square for $d in Column ${col + 1}.",
+                        stepTwoExplanation = "${proof}${BoardUtils.cellLabel(target)} is the only valid square for $d in Column ${col + 1}.",
                         targetCell = target,
                         suggestedDigit = d,
                         focusCells = blockers

@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -48,7 +50,29 @@ import com.example.ui.theme.LocalSudokuBoardColors
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.SudokuBoardColors
 import com.example.viewmodel.GameUiState
+import kotlin.math.PI
+import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+fun wavePulseFactor(
+    cellIdx: Int,
+    originCell: Int,
+    waveProgress: Float
+): Float {
+    if (waveProgress <= 0f || waveProgress >= 1f) return 0f
+    val originRow = if (originCell in 0..80) BoardUtils.rowOf(originCell) else 4
+    val originCol = if (originCell in 0..80) BoardUtils.colOf(originCell) else 4
+    val dist = hypot(
+        (BoardUtils.rowOf(cellIdx) - originRow).toDouble(),
+        (BoardUtils.colOf(cellIdx) - originCol).toDouble()
+    ).toFloat()
+    val maxDist = 11.32f // hypot(8, 8)
+    val start = (dist / maxDist) * 0.52f
+    val duration = 0.48f
+    val local = ((waveProgress - start) / duration).coerceIn(0f, 1f)
+    return sin(local * PI).toFloat()
+}
 
 @Composable
 fun SudokuBoard(
@@ -56,6 +80,9 @@ fun SudokuBoard(
     settings: UserSettings,
     onCellTap: (Int) -> Unit,
     onCellLongPress: (Int) -> Unit = {},
+    completedWaveDigit: Int? = null,
+    completedWaveOriginCell: Int = -1,
+    completedWaveProgress: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val puzzle = state.puzzle ?: return
@@ -173,29 +200,55 @@ fun SudokuBoard(
                     isPeer -> boardColors.peerHighlight
                     else -> boardColors.cellSurface
                 }
+                val cellPulse = if (
+                    completedWaveDigit != null &&
+                    completedWaveProgress > 0f &&
+                    state.currentBoard[idx] == completedWaveDigit
+                ) {
+                    wavePulseFactor(idx, completedWaveOriginCell, completedWaveProgress)
+                } else {
+                    0f
+                }
+                val animatedFill = if (cellPulse > 0f) {
+                    lerp(fillColor, boardColors.successAccent.copy(alpha = 0.30f), cellPulse)
+                } else {
+                    fillColor
+                }
 
                 if (isCircleStyle) {
                     val pad = step * 0.095f
                     val radius = (step - pad * 2f) / 2f
                     val center = Offset(left + step / 2f, top + step / 2f)
                     drawCircle(
-                        color = fillColor,
+                        color = animatedFill,
                         radius = radius,
                         center = center
                     )
+                    val borderCol = when {
+                        cellPulse > 0.1f -> lerp(boardColors.cellCircleBorder, boardColors.successAccent, cellPulse)
+                        isSelected -> boardColors.userDigit
+                        else -> boardColors.cellCircleBorder
+                    }
                     drawCircle(
-                        color = if (isSelected) boardColors.userDigit else boardColors.cellCircleBorder,
+                        color = borderCol,
                         radius = radius,
                         center = center,
-                        style = Stroke(width = if (isSelected) 2.2.dp.toPx() else 1.dp.toPx())
+                        style = Stroke(width = if (isSelected || cellPulse > 0.1f) 2.2.dp.toPx() else 1.dp.toPx())
                     )
                 } else {
                     drawRect(
-                        color = fillColor,
+                        color = animatedFill,
                         topLeft = Offset(left, top),
                         size = Size(step, step)
                     )
-                    if (isSelected) {
+                    if (cellPulse > 0.08f) {
+                        drawRect(
+                            color = boardColors.successAccent.copy(alpha = cellPulse * 0.85f),
+                            topLeft = Offset(left + 1.dp.toPx(), top + 1.dp.toPx()),
+                            size = Size(step - 2.dp.toPx(), step - 2.dp.toPx()),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    } else if (isSelected) {
                         drawRect(
                             color = boardColors.userDigit,
                             topLeft = Offset(left + 1.dp.toPx(), top + 1.dp.toPx()),
@@ -288,11 +341,26 @@ fun SudokuBoard(
                     }
 
                     if (value != 0) {
-                        val textColor = when {
+                        val digitPulse = if (
+                            completedWaveDigit != null &&
+                            completedWaveProgress > 0f &&
+                            value == completedWaveDigit
+                        ) {
+                            wavePulseFactor(idx, completedWaveOriginCell, completedWaveProgress)
+                        } else {
+                            0f
+                        }
+                        val baseTextColor = when {
                             isConflict && !isGiven -> boardColors.conflictText
                             isGiven -> boardColors.givenDigit
                             else -> boardColors.userDigit
                         }
+                        val textColor = if (digitPulse > 0f) {
+                            lerp(baseTextColor, boardColors.successAccent, digitPulse * 0.85f)
+                        } else {
+                            baseTextColor
+                        }
+                        val textScale = 1f + 0.16f * digitPulse
                         Text(
                             text = value.toString(),
                             fontFamily = BodyFontFamily,
@@ -303,6 +371,10 @@ fun SudokuBoard(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(top = if (anchorCage != null) 4.dp else 0.dp)
+                                .graphicsLayer {
+                                    scaleX = textScale
+                                    scaleY = textScale
+                                }
                         )
                     } else if (cellNotes.isNotEmpty()) {
                         // 3x3 miniature note grid
